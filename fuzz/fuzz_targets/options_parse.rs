@@ -1,0 +1,17 @@
+#![no_main]
+//! Fuzzes command-line parsing: any argument list either parses into options
+//! with positive sizes or yields a typed error with a non-empty message.
+
+use libfuzzer_sys::fuzz_target;
+use whip_core::options::{parse, Command};
+
+fuzz_target!(|args: Vec<String>| {
+    match parse(args.iter().take(32)) {
+        Ok(Command::Run(options)) => {
+            assert!(options.log_capacity > 0);
+            assert!(options.prompt_history > 0);
+        }
+        Ok(Command::Help) => assert!(args.iter().any(|a| a == "--help" || a == "-h")),
+        Err(err) => assert!(!err.to_string().is_empty()),
+    }
+});

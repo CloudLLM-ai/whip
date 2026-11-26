@@ -1,0 +1,49 @@
+name: Coverage
+
+# One instrumented run of the whip-core suite; fails below 90% functions,
+# regions or lines. The table lands in the job summary, the HTML report is an
+# artifact. Thresholds live in the Makefile (COVERAGE_FLOOR_*).
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  coverage:
+    name: coverage (whip-core, gate 90%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Measure and gate
+        run: make coverage
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f target/coverage/summary.md ]; then
+            cat target/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            target/coverage/html
+            target/coverage/summary.json
+            target/coverage/summary.md
+          if-no-files-found: ignore

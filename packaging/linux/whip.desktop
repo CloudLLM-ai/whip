@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Whip
+Comment=System-wide natural-language command harness
+Exec=whip
+Icon=whip
+Terminal=true
+Categories=Utility;

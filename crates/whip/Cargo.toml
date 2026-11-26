@@ -19,3 +19,30 @@ whip-macos.workspace = true
 
 [lints]
 workspace = true
+
+# Installers (make package-*; built on tags by .github/workflows/release.yml).
+[package.metadata.deb]
+name = "whip"
+maintainer = "Angel Leon <gubatron@gmail.com>"
+copyright = "2026 Angel Leon (@gubatron) and cloudllm-ai contributors"
+license-file = ["../../LICENSE", "0"]
+extended-description = "Press a hotkey, say what you want, and an agent does it across your machine. Early scaffold: prints the prompt envelope; no model calls yet."
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/whip", "usr/bin/", "755"],
+    ["../../packaging/linux/whip.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/whip.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
+    ["../../README.md", "usr/share/doc/whip/README", "644"],
+]
+
+[package.metadata.generate-rpm]
+license = "MIT"
+assets = [
+    { source = "target/release/whip", dest = "/usr/bin/whip", mode = "755" },
+    { source = "../../packaging/linux/whip.desktop", dest = "/usr/share/applications/whip.desktop", mode = "644" },
+    { source = "../../packaging/whip.png", dest = "/usr/share/icons/hicolor/256x256/apps/whip.png", mode = "644" },
+]
+
+[package.metadata.wix]
+eula = false

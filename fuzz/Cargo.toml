@@ -1,0 +1,40 @@
+[package]
+name = "whip-fuzz"
+version = "0.0.0"
+publish = false
+license = "MIT"
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+whip-core = { path = "../crates/whip-core" }
+
+# Its own workspace keeps the fuzz crate out of the parent's builds, clippy
+# runs, MSRV checks and published tarballs.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "prompt_envelope"
+path = "fuzz_targets/prompt_envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "focus_log"
+path = "fuzz_targets/focus_log.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "options_parse"
+path = "fuzz_targets/options_parse.rs"
+test = false
+doc = false
+bench = false
