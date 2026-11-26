@@ -1,0 +1,23 @@
+[package]
+name = "whip-macos"
+description = "macOS native layer for Whip: NSWorkspace focus tracking, global hotkey and prompt panel."
+readme = "../../docs/platforms/macos.md"
+keywords = ["macos", "appkit", "hotkey", "focus"]
+categories = ["os::macos-apis"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+whip-core.workspace = true
+block2 = "0.6.2"
+global-hotkey = "0.10.0"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSNotification", "NSString", "NSDictionary", "NSOperation", "NSObject", "NSGeometry"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "libc", "objc2-core-foundation", "NSApplication", "NSButton", "NSWorkspace", "NSRunningApplication", "NSPanel", "NSWindow", "NSTextField", "NSControl", "NSView", "NSResponder", "NSEvent", "NSFont", "NSGraphics", "NSText"] }
+
+[lints]
+workspace = true

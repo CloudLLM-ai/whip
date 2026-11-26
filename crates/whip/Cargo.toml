@@ -1,0 +1,21 @@
+[package]
+name = "whip"
+description = "Whip: a system-wide natural-language command harness for your computer."
+readme = "../../README.md"
+keywords = ["agent", "llm", "automation", "desktop", "hotkey"]
+categories = ["command-line-utilities"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+whip-core.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+whip-macos.workspace = true
+
+[lints]
+workspace = true
