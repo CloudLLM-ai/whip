@@ -1,0 +1,18 @@
+[package]
+name = "whip-core"
+description = "Platform-neutral core of Whip: focus log, prompt envelope, model provider interface and harness."
+readme = "../../README.md"
+keywords = ["agent", "llm", "automation", "desktop"]
+categories = ["command-line-utilities"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+humantime = "2.4"
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+<whip_context version="0" platform="macos" now="2027-01-15T08:00:00Z">
+<focus_history count="2" order="most_recent_first">
+1. Safari | id=com.apple.Safari | pid=42 | at=2027-01-15T07:59:55Z | age=5s
+2. Terminal | id=unknown | pid=7 | at=2027-01-15T07:59:00Z | age=60s
+</focus_history>
+</whip_context>
+<user_request>
+open &lt;my&gt; notes
+</user_request>

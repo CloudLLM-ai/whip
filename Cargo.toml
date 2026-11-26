@@ -1,0 +1,28 @@
+[workspace]
+members = ["crates/whip-core"]
+resolver = "2"
+# The fuzz package is nightly-only and has its own workspace (skills/rust-fuzzing.md).
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Angel Leon <gubatron@gmail.com>"]
+edition = "2021"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/cloudllm-ai/whip"
+
+[workspace.lints.rust]
+# Public surface is a manual (skills/rust-engineer.md): every exported item has rustdoc.
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
