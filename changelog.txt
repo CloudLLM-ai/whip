@@ -1,0 +1,18 @@
+UNRELEASED
+  - feat(macos): whip-macos records app switches from NSWorkspace into a bounded focus log,
+    registers Option+Space, and shows a non-activating prompt panel; `whip` prints the prompt
+    envelope for each request (no model call yet). `--stdin` mode works on every platform.
+  - feat(core): whip-core with the v0 prompt envelope (focus history before the user's text,
+    escaped, one line per focus entry), FocusLog, the ModelProvider trait with an offline
+    EchoProvider, the Harness, and shared command-line parsing with typed errors.
+  - test: integration tests in each crate's tests/, a golden file for the envelope, CLI tests
+    against the real binary, and whip-core coverage above 90% (gated in CI).
+  - test(fuzz): cargo-fuzz targets for the envelope, the focus log (model-based) and option
+    parsing; replayed on every push and fuzzed daily.
+  - ci: fmt, clippy (Linux, macOS and Windows targets), rustdoc, tests on all three OSes, MSRV,
+    coverage, fuzzing, and a tag-triggered release building .dmg/.pkg, .msi, .deb, .rpm and
+    .AppImage installers.
+  - docs: README, prompt-format spec, per-platform plans, project skills and a pre-push hook
+    that runs `make clippy`.
+  - chore(license): MIT, like cloudllm and mentisdb; the Cargo metadata and the .deb, .rpm,
+    .msi and Info.plist packaging all say so.
