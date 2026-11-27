@@ -1,0 +1,3 @@
+<think>plan</think>
+
+{"tool_call": {"name": "open_app", "parameters": {"app": "Terminal"}}}

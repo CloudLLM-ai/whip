@@ -2,7 +2,7 @@
 # Modeled on cloudllm-ai/mentisdb's Makefile: same target names and style, plus
 # fuzz, package and hook targets. `make clippy` is the gate (pre-push hook, CI).
 .PHONY: build release clean fmt fmt-check check check-all clippy-cross test doc doc-open clippy coverage coverage-open \
-	fuzz fuzz-build fuzz-replay install install-hooks package package-deb package-rpm package-appimage \
+	fuzz fuzz-build fuzz-replay smoke install install-hooks package package-deb package-rpm package-appimage \
 	package-macos package-msi run help tasks
 
 default: help
@@ -11,10 +11,11 @@ CARGO_CMD=/usr/bin/env cargo
 # left in target/ that this build didn't use, so only fresh release artifacts remain.
 SWEEP := $(shell command -v cargo-sweep >/dev/null 2>&1 && echo cargo sweep)
 
-# Coverage (skills/whip-engineering.md, "Coverage"). Stable toolchain, whip-core and
-# whip-memory: the platform crates are OS glue exercised by the CLI tests and manual runs.
+# Coverage (skills/whip-engineering.md, "Coverage"). Stable toolchain, the library crates:
+# the platform crates are OS glue exercised by the CLI tests and manual runs, and whip-llm's
+# `llama` feature (llama.cpp FFI) is exercised by `make smoke` instead (it needs a model).
 # Floors only go up.
-COVERAGE_PACKAGES=whip-core whip-memory
+COVERAGE_PACKAGES=whip-core whip-memory whip-models whip-llm
 COVERAGE_GOAL=90
 COVERAGE_FLOOR_FUNCTIONS=90
 COVERAGE_FLOOR_REGIONS=90
@@ -32,10 +33,15 @@ FUZZ_TRIPLE?=$(shell rustc +nightly -vV 2>/dev/null | sed -n 's/^host: //p')
 # Cross-target checks: the macOS and Windows code compiles on any host with these targets
 # installed (rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc).
 CHECK_TARGETS=x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc
-# MentisDB's TLS stack (ring, aws-lc-sys) compiles C for the target, which needs that
-# target's C toolchain and SDK. Cross checks therefore skip whip-memory and build `whip`
-# without its default `mentisdb` feature; native CI jobs on each OS build everything.
-CROSS_FLAGS=--workspace --exclude whip-memory --no-default-features
+# MentisDB's TLS stack (ring, aws-lc-sys), cloudllm's native deps and llama.cpp compile C/C++
+# for the target, which needs that target's C toolchain and SDK. Cross checks therefore skip
+# whip-memory, whip-models and whip-llm and build `whip` without its default features
+# (`mentisdb`, `local`); native CI jobs on each OS build everything.
+CROSS_FLAGS=--workspace --exclude whip-memory --exclude whip-models --exclude whip-llm --no-default-features
+
+# Lint and docs use the default features: `cuda` and `vulkan` need GPU SDKs, so they are
+# never part of `--all-features` style gates.
+SMOKE_MODEL?=qwen3.5-0.8b
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Targets
@@ -71,7 +77,7 @@ clippy-cross: ## clippy (deny warnings) for the macOS and Windows targets from a
 # Strict linter, fails on warnings and suggests fixes
 clippy: ## Run fmt, then clippy across the workspace and fail on warnings
 	${CARGO_CMD} fmt --all
-	${CARGO_CMD} clippy --release --workspace --all-targets --all-features -- -D warnings
+	${CARGO_CMD} clippy --release --workspace --all-targets -- -D warnings
 
 # Run tests
 test: ## Run tests (unit, integration and doctests) using cargo test --release
@@ -79,13 +85,13 @@ test: ## Run tests (unit, integration and doctests) using cargo test --release
 
 # Generate documentation
 doc: ## Generate documentation; warnings (missing docs, broken links) fail
-	RUSTDOCFLAGS="-D warnings" ${CARGO_CMD} doc --release --workspace --all-features --no-deps
+	RUSTDOCFLAGS="-D warnings" ${CARGO_CMD} doc --release --workspace --no-deps
 
 doc-open: doc ## Open the generated documentation
-	${CARGO_CMD} doc --release --workspace --all-features --no-deps --open
+	${CARGO_CMD} doc --release --workspace --no-deps --open
 
 # Coverage needs cargo install cargo-llvm-cov and `rustup component add llvm-tools-preview`.
-coverage: ## Coverage table (functions, regions, lines) + HTML + JSON for whip-core and whip-memory; fails under the floors
+coverage: ## Coverage table (functions, regions, lines) + HTML + JSON for the library crates; fails under the floors
 	mkdir -p $(COVERAGE_DIR)
 	${CARGO_CMD} llvm-cov clean --workspace
 	${CARGO_CMD} llvm-cov --no-report $(addprefix -p ,$(COVERAGE_PACKAGES))
@@ -108,9 +114,14 @@ fuzz-replay: ## Replay each committed corpus once (fast regression pass)
 fuzz: ## Fuzz FUZZ_TARGET (default prompt_envelope) for FUZZ_SECONDS (default 60)
 	cd fuzz && ${CARGO_CMD} +nightly fuzz run --target $(FUZZ_TRIPLE) $(FUZZ_TARGET) -- -max_total_time=$(FUZZ_SECONDS)
 
-# Run the helper locally
-run: ## Run whip in stdin mode (works on every platform)
-	${CARGO_CMD} run -p whip -- --stdin --verbose
+# Run the helper locally. Release: the local model runs at a fraction of its speed in debug.
+run: ## Run whip in stdin mode with the built-in local model (asks before downloading it)
+	${CARGO_CMD} run --release -p whip -- --stdin --verbose
+
+smoke: ## Download SMOKE_MODEL (default qwen3.5-0.8b, 537 MiB) and answer two prompts on it
+	${CARGO_CMD} run --release -p whip -- models pull $(SMOKE_MODEL)
+	printf 'In one sentence, what is Rust?\nopen https://example.com\n' | \
+		${CARGO_CMD} run --release -p whip -- --stdin --no-memory --model $(SMOKE_MODEL)
 
 # Install the whip executable locally
 install: ## Install whip via cargo install

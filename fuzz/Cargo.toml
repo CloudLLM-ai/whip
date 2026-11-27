@@ -12,6 +12,9 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 whip-core = { path = "../crates/whip-core" }
+whip-models = { path = "../crates/whip-models" }
+whip-llm = { path = "../crates/whip-llm" }
+serde_json = "1"
 
 # Its own workspace keeps the fuzz crate out of the parent's builds, clippy
 # runs, MSRV checks and published tarballs.
@@ -42,6 +45,27 @@ bench = false
 [[bin]]
 name = "memory_text"
 path = "fuzz_targets/memory_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hub_tree"
+path = "fuzz_targets/hub_tree.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "model_ref"
+path = "fuzz_targets/model_ref.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "model_output"
+path = "fuzz_targets/model_output.rs"
 test = false
 doc = false
 bench = false

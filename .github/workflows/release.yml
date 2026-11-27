@@ -26,6 +26,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deb,cargo-generate-rpm
+      - name: Linux build deps (ALSA for cloudllm's MentisDB 0.10 audio crate)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Install appimagetool
         run: |
           curl -fsSL -o /usr/local/bin/appimagetool \

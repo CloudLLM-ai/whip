@@ -1,6 +1,7 @@
 name: Coverage
 
-# One instrumented run of the whip-core and whip-memory suites; fails below 90% functions,
+# One instrumented run of the library crates' suites (whip-core, whip-memory, whip-models,
+# whip-llm without llama.cpp); fails below 90% functions,
 # regions or lines. The table lands in the job summary, the HTML report is an
 # artifact. Thresholds live in the Makefile (COVERAGE_FLOOR_*).
 
@@ -18,7 +19,7 @@ env:
 
 jobs:
   coverage:
-    name: coverage (whip-core + whip-memory, gate 90%)
+    name: coverage (library crates, gate 90%)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +27,8 @@ jobs:
         with:
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
+      - name: Linux build deps (ALSA for cloudllm's MentisDB 0.10 audio crate)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
