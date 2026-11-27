@@ -21,14 +21,14 @@ triggers:
 
 ## Steps
 
-1. All gates green on `main` (`whip-engineering.md`), CI green.
+1. All gates green on `master` (`whip-engineering.md`), CI green.
 2. Bump `version` in the root `Cargo.toml` (`[workspace.package]`) and the
    `whip-core` / `whip-macos` versions in `[workspace.dependencies]`. Run
    `cargo check` so `Cargo.lock` updates.
 3. Rename the `UNRELEASED` block in `changelog.txt` to
    `<version> <MON/DD/YYYY>` and start a new empty `UNRELEASED` above it.
 4. Commit: `chore(release): v<version>`.
-5. Tag and push: `git tag v<version> && git push origin main v<version>`.
+5. Tag and push: `git tag v<version> && git push origin master v<version>`.
 6. `.github/workflows/release.yml` builds the installers and opens a **draft**
    release with all of them. Download one per OS, smoke-test it
    (`whip --help`, `whip --stdin`), then publish the draft.
