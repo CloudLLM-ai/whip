@@ -38,3 +38,10 @@ path = "fuzz_targets/options_parse.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "memory_text"
+path = "fuzz_targets/memory_text.rs"
+test = false
+doc = false
+bench = false

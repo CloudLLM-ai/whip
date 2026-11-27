@@ -4,8 +4,9 @@
 //! binary decides how to report them and the parser can be tested and fuzzed.
 
 use std::fmt;
+use std::path::PathBuf;
 
-use crate::harness::DEFAULT_HISTORY_LIMIT;
+use crate::harness::{DEFAULT_HISTORY_LIMIT, DEFAULT_MEMORY_LIMIT};
 use crate::FocusLog;
 
 /// Usage text printed by `whip --help`.
@@ -16,15 +17,24 @@ use crate::FocusLog;
 /// assert!(whip_core::options::USAGE.starts_with("Usage: whip"));
 /// ```
 pub const USAGE: &str = "\
-Usage: whip [--stdin] [--capacity N] [--history N] [--verbose]
+Usage: whip [--stdin] [--capacity N] [--history N] [--memories N]
+            [--memory-dir PATH | --no-memory] [--verbose]
 
-  (default)     Option+Space opens a floating prompt (macOS). On Return, the
-                prompt envelope (focus history + your text) is printed to stdout.
-  --stdin       Read prompts line by line from stdin instead of the hotkey panel.
-  --capacity N  Size of the rolling focus log (default 50).
-  --history N   Focus events included in each prompt (default 10).
-  --verbose     Log each focus change to stderr.
-  --help        Show this help.";
+  (default)          Option+Space opens a floating prompt (macOS). On Return, the
+                     prompt envelope (focus history + memories + your text) is
+                     printed to stdout.
+  --stdin            Read prompts line by line from stdin instead of the hotkey panel.
+  --capacity N       Size of the rolling focus log (default 50).
+  --history N        Focus events included in each prompt (default 10).
+  --memories N       Memories recalled into each prompt (default 5).
+  --memory-dir PATH  Where the MentisDB memory chain lives (default: the OS data
+                     directory, e.g. ~/.local/share/whip/memory).
+  --no-memory        Remember nothing beyond this run (wins over --memory-dir).
+  --verbose          Log each focus change to stderr.
+  --help             Show this help.
+
+  Requests starting with /prefer or /remember are stored in memory instead of
+  being sent to the model, e.g. `/prefer open links in Firefox`.";
 
 /// Where prompts come from.
 ///
@@ -53,6 +63,8 @@ pub enum InputMode {
 ///
 /// let defaults = Options::default();
 /// assert_eq!((defaults.log_capacity, defaults.prompt_history), (50, 10));
+/// assert_eq!(defaults.prompt_memories, 5);
+/// assert!(defaults.memory && defaults.memory_dir.is_none());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
@@ -62,6 +74,12 @@ pub struct Options {
     pub log_capacity: usize,
     /// Focus events included in each prompt.
     pub prompt_history: usize,
+    /// Memories recalled into each prompt.
+    pub prompt_memories: usize,
+    /// Persist memory across runs (`false` with `--no-memory`).
+    pub memory: bool,
+    /// Overrides the memory directory ([`crate::paths::default_memory_dir`]).
+    pub memory_dir: Option<PathBuf>,
     /// Log each focus change to stderr.
     pub verbose: bool,
 }
@@ -72,6 +90,9 @@ impl Default for Options {
             input: InputMode::default(),
             log_capacity: FocusLog::DEFAULT_CAPACITY,
             prompt_history: DEFAULT_HISTORY_LIMIT,
+            prompt_memories: DEFAULT_MEMORY_LIMIT,
+            memory: true,
+            memory_dir: None,
             verbose: false,
         }
     }
@@ -109,7 +130,10 @@ pub enum OptionsError {
     UnknownArgument(String),
     /// A flag that needs a value was last on the line.
     MissingValue(&'static str),
-    /// A flag's value is not a positive integer.
+    /// A flag's value is empty or blank.
+    EmptyValue(&'static str),
+    /// A flag's value is not a positive integer (or, for `--memories`, a
+    /// non-negative one).
     InvalidNumber {
         /// The flag, e.g. `--capacity`.
         flag: &'static str,
@@ -123,8 +147,14 @@ impl fmt::Display for OptionsError {
         match self {
             Self::UnknownArgument(arg) => write!(f, "unknown argument {arg:?}"),
             Self::MissingValue(flag) => write!(f, "{flag} expects a value"),
+            Self::EmptyValue(flag) => write!(f, "{flag} expects a non-empty value"),
             Self::InvalidNumber { flag, value } => {
-                write!(f, "{flag} expects a positive integer, got {value:?}")
+                let kind = if *flag == "--memories" {
+                    "non-negative"
+                } else {
+                    "positive"
+                };
+                write!(f, "{flag} expects a {kind} integer, got {value:?}")
             }
         }
     }
@@ -136,8 +166,8 @@ impl std::error::Error for OptionsError {}
 ///
 /// # Errors
 ///
-/// Returns an [`OptionsError`] for unknown flags, missing values, or values
-/// that are not positive integers.
+/// Returns an [`OptionsError`] for unknown flags, missing or blank values,
+/// or counts that are not positive integers. `--memories` also accepts 0.
 ///
 /// # Examples
 ///
@@ -149,6 +179,12 @@ impl std::error::Error for OptionsError {}
 /// assert_eq!(options.prompt_history, 3);
 /// assert_eq!(parse(["--help"])?, Command::Help);
 /// assert!(parse(["--capacity", "0"]).is_err());
+///
+/// let Command::Run(options) = parse(["--memory-dir", "/tmp/whip", "--memories", "0"])? else { unreachable!() };
+/// assert_eq!(options.memory_dir.as_deref(), Some(std::path::Path::new("/tmp/whip")));
+/// assert_eq!(options.prompt_memories, 0);
+/// let Command::Run(options) = parse(["--no-memory"])? else { unreachable!() };
+/// assert!(!options.memory);
 /// # Ok::<(), whip_core::options::OptionsError>(())
 /// ```
 pub fn parse<I, S>(args: I) -> Result<Command, OptionsError>
@@ -165,6 +201,17 @@ where
             "--verbose" | "-v" => options.verbose = true,
             "--capacity" => options.log_capacity = positive(&mut args, "--capacity")?,
             "--history" => options.prompt_history = positive(&mut args, "--history")?,
+            "--memories" => options.prompt_memories = count(&mut args, "--memories")?,
+            "--no-memory" => options.memory = false,
+            "--memory-dir" => {
+                let value = args
+                    .next()
+                    .ok_or(OptionsError::MissingValue("--memory-dir"))?;
+                if value.as_ref().trim().is_empty() {
+                    return Err(OptionsError::EmptyValue("--memory-dir"));
+                }
+                options.memory_dir = Some(PathBuf::from(value.as_ref()));
+            }
             other => return Err(OptionsError::UnknownArgument(other.to_owned())),
         }
     }
@@ -175,9 +222,24 @@ fn positive<S: AsRef<str>>(
     args: &mut impl Iterator<Item = S>,
     flag: &'static str,
 ) -> Result<usize, OptionsError> {
+    number(args, flag, 1)
+}
+
+fn count<S: AsRef<str>>(
+    args: &mut impl Iterator<Item = S>,
+    flag: &'static str,
+) -> Result<usize, OptionsError> {
+    number(args, flag, 0)
+}
+
+fn number<S: AsRef<str>>(
+    args: &mut impl Iterator<Item = S>,
+    flag: &'static str,
+    min: usize,
+) -> Result<usize, OptionsError> {
     let value = args.next().ok_or(OptionsError::MissingValue(flag))?;
     match value.as_ref().parse::<usize>() {
-        Ok(n) if n > 0 => Ok(n),
+        Ok(n) if n >= min => Ok(n),
         _ => Err(OptionsError::InvalidNumber {
             flag,
             value: value.as_ref().to_owned(),

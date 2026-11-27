@@ -77,3 +77,32 @@ fn options_reject_missing_and_non_positive_values() {
             .starts_with("--capacity expects a positive integer"));
     }
 }
+
+#[test]
+fn options_parse_the_memory_flags() {
+    let options = run(&["--memory-dir", "/data/whip", "--memories", "0"]);
+    assert_eq!(
+        options.memory_dir,
+        Some(std::path::PathBuf::from("/data/whip"))
+    );
+    assert_eq!(options.prompt_memories, 0);
+    assert!(options.memory);
+    assert!(!run(&["--no-memory"]).memory);
+    assert!(USAGE.contains("--memory-dir PATH") && USAGE.contains("/prefer"));
+}
+
+#[test]
+fn options_reject_missing_or_blank_memory_dirs_and_bad_memory_counts() {
+    assert_eq!(
+        parse(["--memory-dir"]),
+        Err(OptionsError::MissingValue("--memory-dir"))
+    );
+    let err = parse(["--memory-dir", "  "]).expect_err("blank path");
+    assert_eq!(err, OptionsError::EmptyValue("--memory-dir"));
+    assert_eq!(err.to_string(), "--memory-dir expects a non-empty value");
+    let err = parse(["--memories", "-1"]).expect_err("negative count");
+    assert_eq!(
+        err.to_string(),
+        r#"--memories expects a non-negative integer, got "-1""#
+    );
+}

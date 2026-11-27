@@ -1,13 +1,15 @@
-//! The v0 prompt envelope.
+//! The v1 prompt envelope.
 //!
 //! Every helper produces the same text: focus history first (most recent
+//! first), then the memories recalled for this request (most relevant
 //! first), then the user's request. The format is specified in
 //! `docs/prompt-format.md` and pinned by a golden test
-//! (`crates/whip-core/tests/data/envelope-v0.golden.txt`).
+//! (`crates/whip-core/tests/data/envelope-v1.golden.txt`).
 
 use std::fmt::{self, Write as _};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::memory::MemoryEntry;
 use crate::FocusEvent;
 
 /// Envelope format version. Bump on any change to shape or rules.
@@ -15,10 +17,20 @@ use crate::FocusEvent;
 /// # Examples
 ///
 /// ```
-/// let text = whip_core::prompt::render("hi", &[], std::time::SystemTime::now(), whip_core::Platform::Linux);
+/// let text = whip_core::prompt::render("hi", &[], &[], std::time::SystemTime::now(), whip_core::Platform::Linux);
 /// assert!(text.contains(&format!("version=\"{}\"", whip_core::prompt::VERSION)));
 /// ```
-pub const VERSION: u32 = 0;
+pub const VERSION: u32 = 1;
+
+/// Longest memory text, in characters, kept in the envelope; longer text is
+/// cut and ends with `…`.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(whip_core::prompt::MAX_MEMORY_CHARS, 280);
+/// ```
+pub const MAX_MEMORY_CHARS: usize = 280;
 
 /// The operating system a helper runs on.
 ///
@@ -73,35 +85,43 @@ impl fmt::Display for Platform {
     }
 }
 
-/// Renders focus history and the user's request into the v0 envelope.
+/// Renders focus history, recalled memories and the user's request into the
+/// v1 envelope.
 ///
-/// `history` must be most recent first (what [`FocusLog::recent`] returns).
-/// App names, ids and the request are escaped so they cannot close or forge an
-/// envelope section, and each focus entry stays on one line. That is a
-/// structural guard only: the content is still untrusted data.
+/// `history` must be most recent first (what [`FocusLog::recent`] returns)
+/// and `memories` most relevant first (what [`Memory::recall`] returns).
+/// App names, ids, memory text and the request are escaped so they cannot
+/// close or forge an envelope section, and each focus and memory entry stays
+/// on one line. That is a structural guard only: the content is still
+/// untrusted data.
 ///
 /// [`FocusLog::recent`]: crate::FocusLog::recent
+/// [`Memory::recall`]: crate::memory::Memory::recall
 ///
 /// # Examples
 ///
 /// ```
 /// use std::time::{Duration, UNIX_EPOCH};
+/// use whip_core::memory::MemoryEntry;
 /// use whip_core::{prompt, Platform};
 ///
 /// let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
-/// let text = prompt::render("open <notes>", &[], now, Platform::Linux);
-/// assert!(text.starts_with(r#"<whip_context version="0" platform="linux" now="2027-01-15T08:00:00Z">"#));
+/// let memories = [MemoryEntry::preference("use Firefox", now - Duration::from_secs(60))];
+/// let text = prompt::render("open <notes>", &[], &memories, now, Platform::Linux);
+/// assert!(text.starts_with(r#"<whip_context version="1" platform="linux" now="2027-01-15T08:00:00Z">"#));
+/// assert!(text.contains("1. kind=preference | at=2027-01-15T07:59:00Z | age=60s | use Firefox\n"));
 /// assert!(text.ends_with("<user_request>\nopen &lt;notes&gt;\n</user_request>"));
 /// ```
 pub fn render(
     request: &str,
     history: &[FocusEvent],
+    memories: &[MemoryEntry],
     now: SystemTime,
     platform: Platform,
 ) -> String {
     let mut out = String::new();
     // Writing into a String cannot fail.
-    let _ = write_envelope(&mut out, request, history, now, platform);
+    let _ = write_envelope(&mut out, request, history, memories, now, platform);
     out
 }
 
@@ -109,6 +129,7 @@ fn write_envelope(
     out: &mut String,
     request: &str,
     history: &[FocusEvent],
+    memories: &[MemoryEntry],
     now: SystemTime,
     platform: Platform,
 ) -> fmt::Result {
@@ -134,10 +155,37 @@ fn write_envelope(
             age_secs(now, event.at),
         )?;
     }
-    out.push_str("</focus_history>\n</whip_context>\n<user_request>\n");
+    out.push_str("</focus_history>\n");
+    writeln!(
+        out,
+        r#"<memories count="{}" order="most_relevant_first">"#,
+        memories.len()
+    )?;
+    for (index, memory) in memories.iter().enumerate() {
+        writeln!(
+            out,
+            "{}. kind={} | at={} | age={}s | {}",
+            index + 1,
+            memory.kind,
+            timestamp(memory.at),
+            age_secs(now, memory.at),
+            field(&truncate(memory.text.trim(), MAX_MEMORY_CHARS)),
+        )?;
+    }
+    out.push_str("</memories>\n</whip_context>\n<user_request>\n");
     out.push_str(&escape(request.trim()));
     out.push_str("\n</user_request>");
     Ok(())
+}
+
+/// At most `max` characters; a cut text ends with `…` (counted in `max`).
+fn truncate(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let mut cut: String = text.chars().take(max.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
 }
 
 fn escape(text: &str) -> String {
@@ -146,7 +194,7 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// A focus-entry field: escaped, and kept on one line so a hostile window or
+/// A one-line entry field: escaped, and kept on one line so a hostile window or
 /// app name cannot add a fake history entry. Control characters become spaces.
 fn field(text: &str) -> String {
     let one_line: String = text
