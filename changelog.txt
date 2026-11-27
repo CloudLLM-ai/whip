@@ -1,4 +1,23 @@
 UNRELEASED
+  - feat(memory): Whip remembers, on MentisDB. The new whip-memory crate keeps one local,
+    per-user MentisDB chain (key `whip`, in the OS data dir) holding app switches, every command
+    with its outcome, and preferences and facts; kinds are told apart by thought type and
+    `whip:<kind>` tag inside that one chain. Focus history survives restarts, and the
+    preferences, facts and past commands relevant to a request are recalled into the prompt.
+  - feat(prompt): envelope v1 adds a `<memories>` section (most relevant first, one line per
+    memory, escaped, capped at 280 characters) between the focus history and the request;
+    spec, golden file and fuzz invariants updated together.
+  - feat(core): `whip_core::memory` with the `Memory` trait, memory kinds, command outcomes,
+    the in-process `InMemory` store, focus restore and `/prefer` / `/remember` directives;
+    `whip_core::paths` resolves the per-user data dir for macOS, Windows and Linux. whip-core
+    still has a single dependency.
+  - feat(cli): `--memories N`, `--memory-dir PATH` and `--no-memory`; the harness now runs every
+    request (still with the echo provider), so commands and outcomes are recorded.
+  - test(fuzz): `memory_text` fuzzes focus text read back from memory and directive parsing;
+    `prompt_envelope` and `options_parse` cover the new section and flags.
+  - ci: coverage gates whip-core and whip-memory together; `make clippy-cross` lints macOS and
+    Windows from Linux without MentisDB (its TLS deps compile C for the target), while native
+    jobs build everything.
   - fix(fuzz): the fuzz Makefile targets pass --target from `rustc +nightly -vV`; the prebuilt
     cargo-fuzz in CI is a musl build and defaulted to the musl target, which has no sanitizer
     support or std.

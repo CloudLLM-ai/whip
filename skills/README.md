@@ -23,11 +23,13 @@ load the full skill before you start.
 ### Whip-specific
 
 - **`whip-architecture.md`**: crate layout and boundaries (`whip-core`,
-  `whip-macos`, `whip`, `fuzz/`), the helper contract every platform follows,
-  the prompt envelope, and where new code goes. Triggers: "architecture",
-  "where does this go", "add a platform", "new crate", "prompt envelope".
+  `whip-memory`, `whip-macos`, `whip`, `fuzz/`), the helper contract every
+  platform follows, memory on one MentisDB chain, the prompt envelope, and
+  where new code goes. Triggers: "architecture", "where does this go",
+  "add a platform", "new crate", "prompt envelope", "memory", "mentisdb".
 - **`whip-engineering.md`**: the gates (`make clippy`, tests in `tests/`,
-  rustdoc-as-manual, coverage ≥ 90% on whip-core, fuzzing), the pre-push hook,
+  rustdoc-as-manual, coverage ≥ 90% on whip-core and whip-memory, fuzzing),
+  the pre-push hook,
   changelog and commit conventions. Triggers: "implement", "fix bug",
   "write tests", "coverage", "clippy", "commit", "review".
 - **`whip-release.md`**: version bump, tag, the release workflow and the
@@ -56,3 +58,4 @@ copy them when that changes).
 ## Version history
 
 - **2026-11-26**: Initial index with the Whip skills and the shared Rust skills.
+- **2026-11-27**: Architecture and engineering entries mention memory (MentisDB).

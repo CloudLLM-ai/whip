@@ -2,7 +2,7 @@
 name: whip-engineering
 description: >
   How Whip is built, tested and gated: make targets, lints, tests-in-tests/,
-  rustdoc-as-manual, coverage ≥ 90% on whip-core, fuzzing, the pre-push hook,
+  rustdoc-as-manual, coverage ≥ 90% on whip-core and whip-memory, fuzzing, the pre-push hook,
   CI workflows, changelog and commit conventions. Load before writing code,
   tests or commits.
 triggers:
@@ -34,10 +34,10 @@ make install-hooks                                               # pre-push runs
 | Gate | Command | Notes |
 |------|---------|-------|
 | Format + lint | `make clippy` | `cargo fmt`, then clippy `--workspace --all-targets --all-features -D warnings` (release profile) |
-| Cross-OS lint | `make check-all` and clippy with `--target aarch64-apple-darwin` / `x86_64-pc-windows-msvc` | macOS/Windows code is checked from Linux; CI `lint` job runs it |
+| Cross-OS lint | `make clippy-cross` and `make check-all` | macOS/Windows code is checked from Linux without whip-memory (`CROSS_FLAGS`: MentisDB's TLS deps compile C for the target); CI `lint` job runs it |
 | Tests | `make test` | unit + integration (`tests/`) + doctests |
 | Docs | `make doc` | `RUSTDOCFLAGS=-D warnings`: missing docs or broken links fail |
-| Coverage | `make coverage` | whip-core only; floors 90% functions / regions / lines; table in `target/coverage/summary.md` |
+| Coverage | `make coverage` | whip-core and whip-memory; floors 90% functions / regions / lines; table in `target/coverage/summary.md` |
 | Fuzz regression | `make fuzz-build fuzz-replay` | nightly; replays `fuzz/corpus/*` |
 
 The `.githooks/pre-push` hook runs `make clippy` and blocks the push if it
@@ -57,8 +57,12 @@ turns into errors. Every crate has `[lints] workspace = true`.
 - Each test file starts with a `//!` line saying what it covers (required by
   `missing_docs`).
 - Use `expect("why")` / `expect_err("why")`, not `unwrap()`.
-- Envelope changes: update `tests/data/envelope-v0.golden.txt` deliberately,
-  never by pasting the new output.
+- Envelope changes: bump `prompt::VERSION`, add `tests/data/envelope-v<N>.golden.txt`
+  written by hand from the spec (never by pasting the new output), and drop
+  the old one.
+- Tests that touch memory never use the real per-user chain: `InMemory` in
+  whip-core, a `tempfile::tempdir()` in whip-memory, and `--memory-dir
+  <tempdir>` or `--no-memory` for every CLI run.
 - Golden and data files must stay LF on every OS. `.gitattributes` sets
   `* text=auto eol=lf` because Windows runners check out with
   `core.autocrlf=true`; without it the golden file arrives as CRLF and the
@@ -70,7 +74,8 @@ turns into errors. Every crate has `[lints] workspace = true`.
 
 ## Coverage
 
-`make coverage` uses `cargo llvm-cov` on stable over `whip-core`, then
+`make coverage` uses `cargo llvm-cov` on stable over `whip-core` and
+`whip-memory` (`COVERAGE_PACKAGES`), then
 `scripts/coverage_gate.py` (adapted from mentisdb) prints the table and fails
 below the floors in the Makefile. Floors only go up. Platform crates are OS
 glue covered by the CLI tests and manual runs, not by the gate.
@@ -78,8 +83,12 @@ glue covered by the CLI tests and manual runs, not by the gate.
 ## Fuzzing
 
 See `rust-fuzzing.md`. Targets: `prompt_envelope` (unique tags, one line per
-entry, no raw markup), `focus_log` (model-based against a `Vec`),
-`options_parse` (typed error or positive sizes). CI replays the corpus on
+focus entry and memory, memory text capped, no raw markup), `focus_log`
+(model-based against a `Vec`), `options_parse` (typed error, positive sizes,
+non-blank memory dir), `memory_text` (focus text always round-trips,
+`parse_focus_text` never panics, directives are trimmed and non-empty).
+`cargo fuzz run` grows `fuzz/corpus/<target>/`; commit only the `seed-*`
+files. CI replays the corpus on
 every push and fuzzes each target 5 minutes daily (`.github/workflows/fuzz.yml`),
 uploading `fuzz/artifacts/<target>` on failure. Every finding becomes a test
 in `crates/whip-core/tests/`. The fuzz Makefile targets pass
@@ -88,8 +97,10 @@ cargo-fuzz is a musl binary that would otherwise build for musl.
 
 ## CI workflows
 
-- `ci.yml`: lint (fmt, clippy incl. macOS/Windows targets, rustdoc), tests on
-  ubuntu/macos/windows, MSRV `cargo check` on 1.90.
+- `ci.yml`: lint (fmt, clippy incl. macOS/Windows targets via
+  `make clippy-cross`, rustdoc), tests on ubuntu/macos/windows (full
+  workspace, MentisDB included), MSRV `cargo check` on 1.90 (mentisdb's MSRV
+  is also 1.90; keep them in step).
 - `coverage.yml`: `make coverage`, summary + HTML artifact.
 - `fuzz.yml`: replay on push/PR, daily fuzzing on schedule.
 - `release.yml`: installers on `v*` tags (see `whip-release.md`).
@@ -108,3 +119,5 @@ cargo-fuzz is a musl binary that would otherwise build for musl.
 ## Version history
 
 - **2026-11-26**: Initial engineering skill for the Rust scaffold.
+- **2026-11-27**: whip-memory joins the coverage gate; `make clippy-cross`;
+  memory test isolation; `memory_text` fuzz target; envelope golden per version.
