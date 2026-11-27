@@ -3698,8 +3698,10 @@ dependencies = [
 name = "whip"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "whip-core",
  "whip-macos",
+ "whip-memory",
 ]
 
 [[package]]

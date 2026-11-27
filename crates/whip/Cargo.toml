@@ -11,11 +11,23 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Persistent memory on MentisDB (crates/whip-memory). Without it, `whip`
+# remembers only for the life of the process. Off only for the cross-target
+# lint from Linux: MentisDB's TLS stack (ring, aws-lc-sys) needs a C
+# toolchain for the target, which native macOS and Windows builds have.
+default = ["mentisdb"]
+mentisdb = ["dep:whip-memory"]
+
 [dependencies]
 whip-core.workspace = true
+whip-memory = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whip-macos.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

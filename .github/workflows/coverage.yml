@@ -1,6 +1,6 @@
 name: Coverage
 
-# One instrumented run of the whip-core suite; fails below 90% functions,
+# One instrumented run of the whip-core and whip-memory suites; fails below 90% functions,
 # regions or lines. The table lands in the job summary, the HTML report is an
 # artifact. Thresholds live in the Makefile (COVERAGE_FLOOR_*).
 
@@ -18,7 +18,7 @@ env:
 
 jobs:
   coverage:
-    name: coverage (whip-core, gate 90%)
+    name: coverage (whip-core + whip-memory, gate 90%)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

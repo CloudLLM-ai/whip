@@ -1,29 +1,28 @@
-//! macOS: NSWorkspace focus tracking, Option+Space panel or stdin mode.
+//! macOS: NSWorkspace focus tracking (persisted to memory), Option+Space
+//! panel or stdin mode.
 
 use std::io;
 use std::sync::{Arc, PoisonError};
 
+use whip_core::memory::{restore_focus, Memory, MemoryEntry};
 use whip_core::options::{InputMode, Options};
 use whip_core::output::{serve_lines, write_record};
-use whip_core::{EchoProvider, Harness, Platform};
+use whip_core::Platform;
 use whip_macos::{
     run_app, FocusCallback, FocusTracker, HotKey, MainThreadMarker, PromptPanel, SharedFocusLog,
 };
 
 pub fn run(options: Options) -> Result<(), String> {
     let mtm = MainThreadMarker::new().ok_or("whip must start on the main thread")?;
-    let verbose: Option<FocusCallback> = options.verbose.then(|| {
-        Box::new(|e: &whip_core::FocusEvent| {
-            eprintln!(
-                "[focus] {} ({}) pid={}",
-                e.app_name,
-                e.app_id.as_deref().unwrap_or("unknown"),
-                e.pid
-            );
-        }) as FocusCallback
-    });
-    let tracker = FocusTracker::start(mtm, options.log_capacity, verbose);
-    let render = renderer(tracker.log(), options.prompt_history);
+    let memory = crate::memory::open(&options)?;
+    let restored =
+        restore_focus(memory.as_ref(), options.log_capacity).map_err(|e| e.to_string())?;
+    let tracker = FocusTracker::start(
+        mtm,
+        restored,
+        Some(persist_focus(Arc::clone(&memory), options.verbose)),
+    );
+    let render = renderer(tracker.log(), &options, memory);
 
     // Kept alive for the life of the event loop.
     let _hotkey = match options.input {
@@ -62,7 +61,31 @@ pub fn run(options: Options) -> Result<(), String> {
     Ok(())
 }
 
-fn renderer(log: SharedFocusLog, history: usize) -> impl Fn(&str) -> String + Send + 'static {
-    let harness = Arc::new(Harness::new(EchoProvider, Platform::MacOs).with_history_limit(history));
-    move |request| harness.render(request, &log.lock().unwrap_or_else(PoisonError::into_inner))
+/// Writes every app switch to memory (and to stderr with `--verbose`).
+fn persist_focus(memory: Arc<dyn Memory>, verbose: bool) -> FocusCallback {
+    Box::new(move |e: &whip_core::FocusEvent| {
+        if verbose {
+            eprintln!(
+                "[focus] {} ({}) pid={}",
+                e.app_name,
+                e.app_id.as_deref().unwrap_or("unknown"),
+                e.pid
+            );
+        }
+        if let Err(err) = memory.remember(&MemoryEntry::focus(e)) {
+            eprintln!("whip: {err}");
+        }
+    })
+}
+
+fn renderer(
+    log: SharedFocusLog,
+    options: &Options,
+    memory: Arc<dyn Memory>,
+) -> impl Fn(&str) -> String + Send + 'static {
+    let harness = Arc::new(super::harness(Platform::MacOs, options, memory));
+    move |request| {
+        let focus = log.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        super::reply(&harness, request, &focus)
+    }
 }

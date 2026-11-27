@@ -24,7 +24,7 @@
 //! use whip_macos::{run_app, FocusTracker, HotKey, MainThreadMarker, PromptPanel};
 //!
 //! let mtm = MainThreadMarker::new().expect("main thread");
-//! let tracker = FocusTracker::start(mtm, 50, None);
+//! let tracker = FocusTracker::start(mtm, whip_core::FocusLog::new(50), None);
 //! let log = tracker.log();
 //! let panel = PromptPanel::new(mtm, move |request| {
 //!     let focus = log.lock().unwrap_or_else(|e| e.into_inner());

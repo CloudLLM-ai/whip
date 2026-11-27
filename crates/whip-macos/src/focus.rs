@@ -16,7 +16,8 @@ use whip_core::{FocusEvent, FocusLog};
 /// reader such as the stdin thread.
 pub type SharedFocusLog = Arc<Mutex<FocusLog>>;
 
-/// Called on the main thread after each recorded switch, e.g. for `--verbose`.
+/// Called on the main thread for each recorded switch, e.g. to persist it to
+/// memory or print it for `--verbose`.
 pub type FocusCallback = Box<dyn Fn(&FocusEvent) + Send + Sync>;
 
 /// Records app activations into a [`SharedFocusLog`] until dropped.
@@ -29,10 +30,11 @@ pub struct FocusTracker {
 }
 
 impl FocusTracker {
-    /// Seeds the log with the current frontmost app and starts observing
-    /// `NSWorkspaceDidActivateApplicationNotification`.
-    pub fn start(_mtm: MainThreadMarker, capacity: usize, on_event: Option<FocusCallback>) -> Self {
-        let log: SharedFocusLog = Arc::new(Mutex::new(FocusLog::new(capacity)));
+    /// Starts from `log` (for example the history `whip_core::memory::restore_focus`
+    /// rebuilt from memory), records the current frontmost app and starts
+    /// observing `NSWorkspaceDidActivateApplicationNotification`.
+    pub fn start(_mtm: MainThreadMarker, log: FocusLog, on_event: Option<FocusCallback>) -> Self {
+        let log: SharedFocusLog = Arc::new(Mutex::new(log));
         let workspace = NSWorkspace::sharedWorkspace();
         let recorder = Recorder {
             log: Arc::clone(&log),

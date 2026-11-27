@@ -28,14 +28,14 @@ jobs:
         run: make fmt-check
       - name: clippy (deny warnings), host target
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      # Cross targets skip whip-memory (MentisDB's TLS deps compile C for the target);
+      # the native test jobs below build it on macOS and Windows.
       - name: clippy (deny warnings), macOS and Windows code from Linux
-        run: |
-          cargo clippy --workspace --all-targets --target aarch64-apple-darwin -- -D warnings
-          cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+        run: make clippy-cross
       - name: rustdoc (deny warnings, missing docs, broken links)
         run: |
           make doc
-          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --target aarch64-apple-darwin
+          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude whip-memory --no-default-features --no-deps --target aarch64-apple-darwin
 
   test:
     name: test (${{ matrix.os }})

@@ -1,7 +1,7 @@
 # Makefile
 # Modeled on cloudllm-ai/mentisdb's Makefile: same target names and style, plus
 # fuzz, package and hook targets. `make clippy` is the gate (pre-push hook, CI).
-.PHONY: build release clean fmt fmt-check check check-all test doc doc-open clippy coverage coverage-open \
+.PHONY: build release clean fmt fmt-check check check-all clippy-cross test doc doc-open clippy coverage coverage-open \
 	fuzz fuzz-build fuzz-replay install install-hooks package package-deb package-rpm package-appimage \
 	package-macos package-msi run help tasks
 
@@ -11,9 +11,10 @@ CARGO_CMD=/usr/bin/env cargo
 # left in target/ that this build didn't use, so only fresh release artifacts remain.
 SWEEP := $(shell command -v cargo-sweep >/dev/null 2>&1 && echo cargo sweep)
 
-# Coverage (skills/whip-engineering.md, "Coverage"). Stable toolchain, whip-core only: the
-# platform crates are OS glue exercised by the CLI tests and manual runs. Floors only go up.
-COVERAGE_PACKAGE=whip-core
+# Coverage (skills/whip-engineering.md, "Coverage"). Stable toolchain, whip-core and
+# whip-memory: the platform crates are OS glue exercised by the CLI tests and manual runs.
+# Floors only go up.
+COVERAGE_PACKAGES=whip-core whip-memory
 COVERAGE_GOAL=90
 COVERAGE_FLOOR_FUNCTIONS=90
 COVERAGE_FLOOR_REGIONS=90
@@ -31,6 +32,10 @@ FUZZ_TRIPLE?=$(shell rustc +nightly -vV 2>/dev/null | sed -n 's/^host: //p')
 # Cross-target checks: the macOS and Windows code compiles on any host with these targets
 # installed (rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc).
 CHECK_TARGETS=x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc
+# MentisDB's TLS stack (ring, aws-lc-sys) compiles C for the target, which needs that
+# target's C toolchain and SDK. Cross checks therefore skip whip-memory and build `whip`
+# without its default `mentisdb` feature; native CI jobs on each OS build everything.
+CROSS_FLAGS=--workspace --exclude whip-memory --no-default-features
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Targets
@@ -56,8 +61,12 @@ fmt-check: ## Fail if the code is not formatted (CI)
 check: ## Run cargo check --release to analyze the code without compiling
 	${CARGO_CMD} check --release --workspace --all-targets
 
-check-all: ## cargo check for Linux, macOS and Windows targets (needs the rustup targets)
-	for t in $(CHECK_TARGETS); do ${CARGO_CMD} check --workspace --all-targets --target $$t || exit 1; done
+check-all: ## cargo check for Linux (everything), then macOS and Windows (no MentisDB, see CROSS_FLAGS)
+	${CARGO_CMD} check --workspace --all-targets
+	for t in $(filter-out x86_64-unknown-linux-gnu,$(CHECK_TARGETS)); do ${CARGO_CMD} check $(CROSS_FLAGS) --all-targets --target $$t || exit 1; done
+
+clippy-cross: ## clippy (deny warnings) for the macOS and Windows targets from any host
+	for t in $(filter-out x86_64-unknown-linux-gnu,$(CHECK_TARGETS)); do ${CARGO_CMD} clippy $(CROSS_FLAGS) --all-targets --target $$t -- -D warnings || exit 1; done
 
 # Strict linter, fails on warnings and suggests fixes
 clippy: ## Run fmt, then clippy across the workspace and fail on warnings
@@ -76,10 +85,10 @@ doc-open: doc ## Open the generated documentation
 	${CARGO_CMD} doc --release --workspace --all-features --no-deps --open
 
 # Coverage needs cargo install cargo-llvm-cov and `rustup component add llvm-tools-preview`.
-coverage: ## Coverage table (functions, regions, lines) + HTML + JSON for whip-core; fails under the floors
+coverage: ## Coverage table (functions, regions, lines) + HTML + JSON for whip-core and whip-memory; fails under the floors
 	mkdir -p $(COVERAGE_DIR)
 	${CARGO_CMD} llvm-cov clean --workspace
-	${CARGO_CMD} llvm-cov --no-report -p $(COVERAGE_PACKAGE)
+	${CARGO_CMD} llvm-cov --no-report $(addprefix -p ,$(COVERAGE_PACKAGES))
 	${CARGO_CMD} llvm-cov report --html --output-dir $(COVERAGE_DIR)
 	${CARGO_CMD} llvm-cov report --json --summary-only --output-path $(COVERAGE_DIR)/summary.json
 	python3 scripts/coverage_gate.py $(COVERAGE_DIR)/summary.json --goal $(COVERAGE_GOAL) \

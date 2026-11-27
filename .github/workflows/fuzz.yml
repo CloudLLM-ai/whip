@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [prompt_envelope, focus_log, options_parse]
+        target: [prompt_envelope, focus_log, options_parse, memory_text]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
