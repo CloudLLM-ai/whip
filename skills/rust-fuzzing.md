@@ -239,13 +239,22 @@ cargo +nightly fuzz run json_body -- -dict=fuzz/dicts/json_body.dict
 
 ```make
 FUZZ_SECONDS?=60
+FUZZ_TRIPLE?=$(shell rustc +nightly -vV 2>/dev/null | sed -n 's/^host: //p')
 fuzz-build: ## Build every fuzz target (needs nightly and cargo-fuzz)
-	cargo +nightly fuzz build
+	cargo +nightly fuzz build --target $(FUZZ_TRIPLE)
 fuzz-replay: ## Replay each committed corpus once (fast regression pass)
-	for t in $$(cargo +nightly fuzz list); do cargo +nightly fuzz run $$t fuzz/corpus/$$t -- -runs=0 || exit 1; done
+	for t in $$(cargo +nightly fuzz list); do cargo +nightly fuzz run --target $(FUZZ_TRIPLE) $$t fuzz/corpus/$$t -- -runs=0 || exit 1; done
 fuzz: ## Fuzz TARGET for FUZZ_SECONDS (default 60)
-	cargo +nightly fuzz run $(TARGET) -- -max_total_time=$(FUZZ_SECONDS)
+	cargo +nightly fuzz run --target $(FUZZ_TRIPLE) $(TARGET) -- -max_total_time=$(FUZZ_SECONDS)
 ```
+
+- **Always pass `--target`.** Without it cargo-fuzz targets the triple it
+  was itself built for. The prebuilt Linux binary that
+  `taiki-e/install-action` and `cargo-binstall` install is a musl build, so
+  `cargo fuzz build` targets `x86_64-unknown-linux-musl` and fails with
+  "sanitizer is incompatible with statically linked libc" and "can't find
+  crate for `std`". A `cargo install cargo-fuzz` build hides the bug.
+  Taking the triple from `rustc +nightly -vV` works with either.
 
 - On every push and PR, run a CI job on nightly that does `fuzz-build`
   and `fuzz-replay`. It takes seconds and catches harness rot and
@@ -304,3 +313,5 @@ one that fits.
   `skills/rust-fuzzing.md` (identical copy in cloudllm-ai/cloudllm). Whip's
   targets: `fuzz/fuzz_targets/{prompt_envelope,focus_log,options_parse}.rs`;
   `fuzz/` is excluded from the root workspace.
+- **2026-11-27**: Always pass `--target` to cargo-fuzz (the prebuilt musl
+  cargo-fuzz broke Whip's first CI fuzz run).

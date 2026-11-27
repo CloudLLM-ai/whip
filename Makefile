@@ -23,6 +23,10 @@ COVERAGE_DIR=target/coverage
 # Fuzzing (skills/rust-fuzzing.md). Nightly-only; never part of build/test/clippy.
 FUZZ_SECONDS?=60
 FUZZ_TARGET?=prompt_envelope
+# Always pass --target: a prebuilt cargo-fuzz (taiki-e/install-action, cargo-binstall)
+# is a musl binary and otherwise defaults to x86_64-unknown-linux-musl, where the
+# sanitizers refuse static libc and nightly has no std installed.
+FUZZ_TRIPLE?=$(shell rustc +nightly -vV 2>/dev/null | sed -n 's/^host: //p')
 
 # Cross-target checks: the macOS and Windows code compiles on any host with these targets
 # installed (rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc).
@@ -87,13 +91,13 @@ coverage-open: coverage ## Open the HTML coverage report (macOS)
 
 # Fuzzing needs `rustup toolchain install nightly` and `cargo install cargo-fuzz`.
 fuzz-build: ## Build every fuzz target
-	cd fuzz && ${CARGO_CMD} +nightly fuzz build
+	cd fuzz && ${CARGO_CMD} +nightly fuzz build --target $(FUZZ_TRIPLE)
 
 fuzz-replay: ## Replay each committed corpus once (fast regression pass)
-	cd fuzz && for t in $$(${CARGO_CMD} +nightly fuzz list); do ${CARGO_CMD} +nightly fuzz run $$t corpus/$$t -- -runs=0 || exit 1; done
+	cd fuzz && for t in $$(${CARGO_CMD} +nightly fuzz list); do ${CARGO_CMD} +nightly fuzz run --target $(FUZZ_TRIPLE) $$t corpus/$$t -- -runs=0 || exit 1; done
 
 fuzz: ## Fuzz FUZZ_TARGET (default prompt_envelope) for FUZZ_SECONDS (default 60)
-	cd fuzz && ${CARGO_CMD} +nightly fuzz run $(FUZZ_TARGET) -- -max_total_time=$(FUZZ_SECONDS)
+	cd fuzz && ${CARGO_CMD} +nightly fuzz run --target $(FUZZ_TRIPLE) $(FUZZ_TARGET) -- -max_total_time=$(FUZZ_SECONDS)
 
 # Run the helper locally
 run: ## Run whip in stdin mode (works on every platform)

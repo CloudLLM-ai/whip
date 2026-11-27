@@ -82,7 +82,9 @@ entry, no raw markup), `focus_log` (model-based against a `Vec`),
 `options_parse` (typed error or positive sizes). CI replays the corpus on
 every push and fuzzes each target 5 minutes daily (`.github/workflows/fuzz.yml`),
 uploading `fuzz/artifacts/<target>` on failure. Every finding becomes a test
-in `crates/whip-core/tests/`.
+in `crates/whip-core/tests/`. The fuzz Makefile targets pass
+`--target $(FUZZ_TRIPLE)` (the nightly host triple) because CI's prebuilt
+cargo-fuzz is a musl binary that would otherwise build for musl.
 
 ## CI workflows
 

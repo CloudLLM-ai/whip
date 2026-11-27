@@ -1,4 +1,7 @@
 UNRELEASED
+  - fix(fuzz): the fuzz Makefile targets pass --target from `rustc +nightly -vV`; the prebuilt
+    cargo-fuzz in CI is a musl build and defaulted to the musl target, which has no sanitizer
+    support or std.
   - fix(ci): .gitattributes pins text files to LF so the envelope golden test passes on the
     Windows runner (core.autocrlf=true checked it out as CRLF).
   - feat(macos): whip-macos records app switches from NSWorkspace into a bounded focus log,
