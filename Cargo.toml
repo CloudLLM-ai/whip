@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/whip-core", "crates/whip-macos", "crates/whip"]
+members = ["crates/whip-core", "crates/whip-memory", "crates/whip-macos", "crates/whip"]
 resolver = "2"
 # The fuzz package is nightly-only and has its own workspace (skills/rust-fuzzing.md).
 exclude = ["fuzz"]
@@ -15,6 +15,7 @@ repository = "https://github.com/cloudllm-ai/whip"
 [workspace.dependencies]
 whip-core = { path = "crates/whip-core", version = "0.1.0" }
 whip-macos = { path = "crates/whip-macos", version = "0.1.0" }
+whip-memory = { path = "crates/whip-memory", version = "0.1.0" }
 
 [workspace.lints.rust]
 # Public surface is a manual (skills/rust-engineer.md): every exported item has rustdoc.

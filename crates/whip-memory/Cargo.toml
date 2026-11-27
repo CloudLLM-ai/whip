@@ -1,0 +1,26 @@
+[package]
+name = "whip-memory"
+description = "Whip's long-term memory on MentisDB: one local, per-user, hash-chained chain for focus history, commands and preferences."
+readme = "../../README.md"
+keywords = ["agent", "memory", "mentisdb", "llm", "desktop"]
+categories = ["command-line-utilities"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+whip-core.workspace = true
+# Embedded, in-process MentisDB. The daemon, startup sound, local ONNX
+# embeddings and LLM extraction are all off: Whip only needs the durable chain
+# and its lexical + thesaurus ranked search.
+mentisdb = { version = "0.12.2", default-features = false }
+chrono = { version = "0.4.44", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
