@@ -1,0 +1,37 @@
+[package]
+name = "whip-llm"
+description = "Whip's model layer on cloudllm: a built-in local LLM runtime as a cloudllm ClientWrapper (llama.cpp, no external daemon), cloud providers, and the planner-driven provider the Whip harness calls."
+readme = "../../README.md"
+keywords = ["llm", "agent", "llama-cpp", "cloudllm", "local"]
+categories = ["command-line-utilities"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# The llama.cpp engine (llama-cpp-2, compiles llama.cpp with CMake + clang).
+# Metal is switched on automatically for Apple Silicon by llama-cpp-2.
+llama = ["dep:llama-cpp-2"]
+# GPU backends for Windows and Linux; need the vendor SDK at build time.
+cuda = ["llama", "llama-cpp-2/cuda"]
+vulkan = ["llama", "llama-cpp-2/vulkan"]
+
+[dependencies]
+whip-core.workspace = true
+whip-models.workspace = true
+cloudllm.workspace = true
+async-trait = "0.1"
+futures-util = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+llama-cpp-2 = { version = "0.1.161", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[lints]
+workspace = true

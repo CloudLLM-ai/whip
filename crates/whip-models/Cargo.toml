@@ -1,0 +1,27 @@
+[package]
+name = "whip-models"
+description = "Whip's model manager: a catalog of local models, anonymous resumable Hugging Face downloads with sha256 verification, and the per-user model cache."
+readme = "../../README.md"
+keywords = ["llm", "gguf", "huggingface", "download", "models"]
+categories = ["command-line-utilities"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+whip-core.workspace = true
+# Same reqwest major as cloudllm (one HTTP/TLS stack in the binary); blocking
+# because downloads run on their own thread with no async runtime.
+reqwest = { workspace = true, features = ["blocking"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
