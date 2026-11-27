@@ -1,4 +1,6 @@
 UNRELEASED
+  - fix(ci): .gitattributes pins text files to LF so the envelope golden test passes on the
+    Windows runner (core.autocrlf=true checked it out as CRLF).
   - feat(macos): whip-macos records app switches from NSWorkspace into a bounded focus log,
     registers Option+Space, and shows a non-activating prompt panel; `whip` prints the prompt
     envelope for each request (no model call yet). `--stdin` mode works on every platform.

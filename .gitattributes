@@ -1,0 +1,7 @@
+# Keep text files LF on every OS. Windows runners check out with core.autocrlf=true,
+# which turned the prompt-envelope golden file into CRLF and broke the byte-exact test.
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+fuzz/corpus/** binary

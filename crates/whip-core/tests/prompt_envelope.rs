@@ -104,3 +104,13 @@ fn platform_current_matches_the_build_target() {
     };
     assert_eq!(Platform::current(), expected);
 }
+
+#[test]
+fn golden_file_is_checked_out_with_lf_line_endings() {
+    // Windows runners check out with core.autocrlf=true; .gitattributes pins
+    // this file to LF so the byte-exact golden comparison holds on every OS.
+    assert!(
+        !GOLDEN.contains('\r'),
+        "envelope-v0.golden.txt has CRLF line endings; check .gitattributes (eol=lf)"
+    );
+}

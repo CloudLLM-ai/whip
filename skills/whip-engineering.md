@@ -59,6 +59,12 @@ turns into errors. Every crate has `[lints] workspace = true`.
 - Use `expect("why")` / `expect_err("why")`, not `unwrap()`.
 - Envelope changes: update `tests/data/envelope-v0.golden.txt` deliberately,
   never by pasting the new output.
+- Golden and data files must stay LF on every OS. `.gitattributes` sets
+  `* text=auto eol=lf` because Windows runners check out with
+  `core.autocrlf=true`; without it the golden file arrives as CRLF and the
+  byte-exact test fails only on Windows. Reproduce on Linux with
+  `git -c core.autocrlf=true clone …`. Mark new binary assets in
+  `.gitattributes`.
 - `crates/whip/tests/cli.rs` runs the real binary. Stdin-mode tests are
   skipped on macOS because they start AppKit.
 
