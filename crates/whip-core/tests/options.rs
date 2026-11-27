@@ -106,3 +106,109 @@ fn options_reject_missing_or_blank_memory_dirs_and_bad_memory_counts() {
         r#"--memories expects a non-negative integer, got "-1""#
     );
 }
+
+#[test]
+fn options_accept_provider_model_and_models_dir() {
+    let options = run(&[
+        "--provider",
+        "grok",
+        "--model",
+        "hf:ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf",
+        "--models-dir",
+        "/tmp/m",
+        "--yes",
+    ]);
+    assert_eq!(options.provider.as_deref(), Some("grok"));
+    assert_eq!(
+        options.model.as_deref(),
+        Some("hf:ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf")
+    );
+    assert_eq!(
+        options.models_dir.as_deref(),
+        Some(std::path::Path::new("/tmp/m"))
+    );
+    assert!(options.assume_yes);
+    assert!(run(&["-y"]).assume_yes);
+    assert_eq!(Options::default().provider, None);
+    assert!(!Options::default().assume_yes);
+}
+
+#[test]
+fn options_reject_empty_or_missing_provider_and_model() {
+    assert_eq!(
+        parse(["--provider"]),
+        Err(OptionsError::MissingValue("--provider"))
+    );
+    assert_eq!(
+        parse(["--model", " "]),
+        Err(OptionsError::EmptyValue("--model"))
+    );
+    assert_eq!(
+        parse(["--models-dir", ""]),
+        Err(OptionsError::EmptyValue("--models-dir"))
+    );
+}
+
+#[test]
+fn options_parse_the_models_subcommand() {
+    use std::path::Path;
+    use whip_core::options::{ModelsAction, ModelsCommand};
+
+    let models = |args: &[&str]| match parse(args) {
+        Ok(Command::Models(cmd)) => cmd,
+        other => panic!("expected Models, got {other:?}"),
+    };
+    assert_eq!(
+        models(&["models", "list"]),
+        ModelsCommand {
+            action: ModelsAction::List,
+            models_dir: None
+        }
+    );
+    assert_eq!(models(&["models", "ls"]).action, ModelsAction::List);
+    assert_eq!(models(&["models", "pull"]).action, ModelsAction::Pull(None));
+    let pull = models(&["models", "pull", "qwen3.5-0.8b", "--models-dir", "/tmp/m"]);
+    assert_eq!(pull.action, ModelsAction::Pull(Some("qwen3.5-0.8b".into())));
+    assert_eq!(pull.models_dir.as_deref(), Some(Path::new("/tmp/m")));
+    assert_eq!(
+        models(&["models", "rm", "qwen3.5-0.8b"]).action,
+        ModelsAction::Remove("qwen3.5-0.8b".into())
+    );
+    assert_eq!(
+        models(&["models", "remove", "x"]).action,
+        ModelsAction::Remove("x".into())
+    );
+    assert_eq!(parse(["models", "--help"]), Ok(Command::Help));
+    assert_eq!(parse(["models", "pull", "-h"]), Ok(Command::Help));
+}
+
+#[test]
+fn options_reject_bad_models_subcommands() {
+    assert_eq!(
+        parse(["models"]),
+        Err(OptionsError::UnknownModelsAction(String::new()))
+    );
+    let err = parse(["models", "frob"]).expect_err("must fail");
+    assert_eq!(err, OptionsError::UnknownModelsAction("frob".into()));
+    assert!(err.to_string().contains("list, pull or rm"), "{err}");
+    assert_eq!(
+        parse(["models", "rm"]),
+        Err(OptionsError::MissingValue("rm"))
+    );
+    assert_eq!(
+        parse(["models", "list", "extra"]),
+        Err(OptionsError::UnknownArgument("extra".into()))
+    );
+    assert_eq!(
+        parse(["models", "pull", "a", "b"]),
+        Err(OptionsError::UnknownArgument("b".into()))
+    );
+    assert_eq!(
+        parse(["models", "pull", "--stdin"]),
+        Err(OptionsError::UnknownArgument("--stdin".into()))
+    );
+    assert_eq!(
+        parse(["models", "list", "--models-dir"]),
+        Err(OptionsError::MissingValue("--models-dir"))
+    );
+}

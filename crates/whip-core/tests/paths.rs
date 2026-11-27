@@ -72,3 +72,35 @@ fn default_memory_dir_follows_the_build_platform() {
         assert!(dir.ends_with("memory"));
     }
 }
+
+#[test]
+fn models_live_next_to_memory_in_the_data_dir() {
+    let mac = env(&[("HOME", "/Users/ada")]);
+    assert_eq!(
+        paths::models_dir(Platform::MacOs, &mac),
+        Some(PathBuf::from(
+            "/Users/ada/Library/Application Support/Whip/models"
+        ))
+    );
+    let win = [("LOCALAPPDATA", r"C:\Users\ada\AppData\Local")];
+    assert_eq!(
+        paths::models_dir(Platform::Windows, env(&win)),
+        Some(
+            PathBuf::from(r"C:\Users\ada\AppData\Local")
+                .join("Whip")
+                .join("models")
+        )
+    );
+    assert_eq!(
+        paths::data_dir(Platform::Linux, env(&[("XDG_DATA_HOME", "/xdg")])),
+        Some(PathBuf::from("/xdg/whip"))
+    );
+    assert_eq!(paths::models_dir(Platform::Linux, env(&[])), None);
+}
+
+#[test]
+fn default_models_dir_ends_in_models_when_resolvable() {
+    if let Some(dir) = paths::default_models_dir() {
+        assert!(dir.ends_with("models"));
+    }
+}

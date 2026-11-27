@@ -1,9 +1,12 @@
 //! The model provider interface.
 //!
-//! Every backend (a Claude-CLI-style subprocess, the Grok API, a local model)
-//! implements [`ModelProvider`]. The [`Harness`](crate::Harness) only talks to
-//! this trait, so choosing between providers is harness policy, not provider
-//! code. [`EchoProvider`] is an offline stand-in for tests and demos.
+//! [`ModelProvider`] is the thin, synchronous seam between the
+//! [`Harness`](crate::Harness) and a model. It keeps whip-core free of async
+//! runtimes and HTTP stacks. The real implementation lives in the `whip-llm`
+//! crate, which drives [cloudllm](https://github.com/CloudLLM-ai/cloudllm)
+//! (its `ClientWrapper` clients, `LLMSession` and planner) for both the
+//! built-in local runtime and the cloud providers. [`EchoProvider`] is an
+//! offline stand-in for tests and demos (`--provider echo`).
 
 use std::error::Error;
 use std::fmt;
@@ -98,8 +101,8 @@ pub struct ModelResponse {
 /// ```
 /// use whip_core::ProviderError;
 ///
-/// let err = ProviderError::Unavailable("ollama not running".into());
-/// assert_eq!(err.to_string(), "model provider unavailable: ollama not running");
+/// let err = ProviderError::Unavailable("model not downloaded".into());
+/// assert_eq!(err.to_string(), "model provider unavailable: model not downloaded");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderError {
@@ -198,5 +201,33 @@ impl ModelProvider for EchoProvider {
             text: last_user.content.clone(),
             provider: self.name(),
         })
+    }
+}
+
+/// Boxed providers are providers, so a binary can pick one at run time
+/// (`Harness<Box<dyn ModelProvider + Send + Sync>>`).
+///
+/// # Examples
+///
+/// ```
+/// use whip_core::{EchoProvider, FocusLog, Harness, ModelProvider, Platform};
+///
+/// let provider: Box<dyn ModelProvider + Send + Sync> = Box::new(EchoProvider);
+/// assert_eq!(provider.name(), "echo");
+/// let reply = Harness::new(provider, Platform::Linux).run("hi", &FocusLog::default())?;
+/// assert_eq!(reply.provider, "echo");
+/// # Ok::<(), whip_core::ProviderError>(())
+/// ```
+impl<P: ModelProvider + ?Sized> ModelProvider for Box<P> {
+    fn name(&self) -> &'static str {
+        (**self).name()
+    }
+
+    fn context_window(&self) -> u32 {
+        (**self).context_window()
+    }
+
+    fn complete(&self, request: &ModelRequest) -> Result<ModelResponse, ProviderError> {
+        (**self).complete(request)
     }
 }
