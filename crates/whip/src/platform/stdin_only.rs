@@ -18,7 +18,7 @@ pub fn run(options: &Options, platform: Platform) -> Result<(), String> {
     eprintln!("whip: {platform} focus tracking is not implemented yet; prompts carry only remembered focus history.");
     let memory = crate::memory::open(options)?;
     let focus = restore_focus(memory.as_ref(), options.log_capacity).map_err(|e| e.to_string())?;
-    let harness = super::harness(platform, options, memory);
+    let harness = super::harness(platform, options, memory)?;
     serve_lines(io::stdin().lock(), io::stdout().lock(), |request| {
         super::reply(&harness, request, &focus)
     })

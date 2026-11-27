@@ -22,7 +22,7 @@ pub fn run(options: Options) -> Result<(), String> {
         restored,
         Some(persist_focus(Arc::clone(&memory), options.verbose)),
     );
-    let render = renderer(tracker.log(), &options, memory);
+    let render = renderer(tracker.log(), &options, memory)?;
 
     // Kept alive for the life of the event loop.
     let _hotkey = match options.input {
@@ -82,10 +82,10 @@ fn renderer(
     log: SharedFocusLog,
     options: &Options,
     memory: Arc<dyn Memory>,
-) -> impl Fn(&str) -> String + Send + 'static {
-    let harness = Arc::new(super::harness(Platform::MacOs, options, memory));
-    move |request| {
+) -> Result<impl Fn(&str) -> String + Send + 'static, String> {
+    let harness = Arc::new(super::harness(Platform::MacOs, options, memory)?);
+    Ok(move |request: &str| {
         let focus = log.lock().unwrap_or_else(PoisonError::into_inner).clone();
         super::reply(&harness, request, &focus)
-    }
+    })
 }

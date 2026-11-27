@@ -16,12 +16,23 @@ repository.workspace = true
 # remembers only for the life of the process. Off only for the cross-target
 # lint from Linux: MentisDB's TLS stack (ring, aws-lc-sys) needs a C
 # toolchain for the target, which native macOS and Windows builds have.
-default = ["mentisdb"]
+default = ["mentisdb", "local"]
 mentisdb = ["dep:whip-memory"]
+# Models through cloudllm: cloud providers, `whip models` (Hugging Face
+# downloads). Off only for the cross-target lint from Linux, like mentisdb.
+llm = ["dep:whip-llm", "dep:whip-models"]
+# Whip's built-in local runtime (llama.cpp, in-process; Metal on Apple
+# Silicon). Needs CMake and a C/C++ toolchain with libclang at build time.
+local = ["llm", "whip-llm/llama"]
+# GPU builds of the local runtime for NVIDIA (CUDA toolkit) or any Vulkan GPU.
+cuda = ["local", "whip-llm/cuda"]
+vulkan = ["local", "whip-llm/vulkan"]
 
 [dependencies]
 whip-core.workspace = true
 whip-memory = { workspace = true, optional = true }
+whip-llm = { workspace = true, optional = true }
+whip-models = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whip-macos.workspace = true
@@ -38,7 +49,7 @@ name = "whip"
 maintainer = "Angel Leon <gubatron@gmail.com>"
 copyright = "2026 Angel Leon (@gubatron) and cloudllm-ai contributors"
 license-file = ["../../LICENSE", "0"]
-extended-description = "Press a hotkey, say what you want, and an agent does it across your machine. Early scaffold: prints the prompt envelope; no model calls yet."
+extended-description = "Press a hotkey, say what you want, and an agent does it across your machine. Runs a local model in-process (downloaded from Hugging Face on first use, no account needed) or a cloud model through cloudllm."
 section = "utils"
 priority = "optional"
 assets = [

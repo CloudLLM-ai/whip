@@ -26,24 +26,28 @@ use std::sync::Arc;
 
 use whip_core::memory::Memory;
 use whip_core::options::Options;
-use whip_core::{EchoProvider, FocusLog, Harness, Platform};
+use whip_core::{FocusLog, Harness, Platform};
 
-/// The harness every platform runs: echo provider (no model yet), the
-/// command line's limits, memory errors on stderr.
+use crate::provider::BoxedProvider;
+
+/// The harness every platform runs: the provider from `--provider`
+/// ([`crate::provider::open`]), the command line's limits, memory errors on
+/// stderr.
 fn harness(
     platform: Platform,
     options: &Options,
     memory: Arc<dyn Memory>,
-) -> Harness<EchoProvider> {
-    Harness::new(EchoProvider, platform)
+) -> Result<Harness<BoxedProvider>, String> {
+    let provider = crate::provider::open(options)?;
+    Ok(Harness::new(provider, platform)
         .with_history_limit(options.prompt_history)
         .with_memory_limit(options.prompt_memories)
         .with_memory(memory)
-        .on_memory_error(|err| eprintln!("whip: {err}"))
+        .on_memory_error(|err| eprintln!("whip: {err}")))
 }
 
 /// One request through the harness, as the text to print.
-fn reply(harness: &Harness<EchoProvider>, request: &str, focus: &FocusLog) -> String {
+fn reply(harness: &Harness<BoxedProvider>, request: &str, focus: &FocusLog) -> String {
     match harness.run(request, focus) {
         Ok(reply) => reply.text,
         Err(err) => format!("whip: {err}"),
