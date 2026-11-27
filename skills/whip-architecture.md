@@ -25,7 +25,10 @@ triggers:
 ```text
 crates/
   whip-core/    platform-neutral library; all logic that can be tested on any OS
-  whip-memory/  the MentisDB-backed `Memory` (the only crate that depends on mentisdb)
+  whip-memory/  the MentisDB-backed `Memory` (the only crate that depends on mentisdb directly)
+  whip-models/  model catalog, Hugging Face downloads (anonymous, resumable, sha256), model cache
+  whip-llm/     models through cloudllm: LocalClient + LlamaEngine (feature `llama`), cloud
+                clients, CloudllmProvider (planner turn), action tools (skills/whip-models.md)
   whip-macos/   macOS glue (objc2 / AppKit / global-hotkey); empty on other OSes
   whip/         the `whip` binary: parses options, opens memory, picks src/platform/<os>.rs
 fuzz/           nightly-only cargo-fuzz package, its own workspace (excluded)
@@ -35,9 +38,12 @@ scripts/        coverage gate, macOS and AppImage packaging
 skills/         these skills
 ```
 
-Dependency direction is one way: `whip` → `whip-macos` → `whip-core`, and
-`whip` → `whip-memory` → `whip-core`. `whip-core` never depends on a platform
-crate or on mentisdb; it stays at one dependency (humantime).
+Dependency direction is one way: `whip` → `whip-macos` → `whip-core`,
+`whip` → `whip-memory` → `whip-core`, and `whip` → `whip-llm` → `whip-models`
+→ `whip-core` (whip-llm also depends on cloudllm). `whip-core` never depends
+on a platform crate, mentisdb, cloudllm or llama.cpp; it stays at one
+dependency (humantime). Its `ModelProvider` is a thin synchronous seam;
+the real implementation is `whip_llm::CloudllmProvider`.
 
 ## whip-core modules
 
@@ -45,7 +51,7 @@ crate or on mentisdb; it stays at one dependency (humantime).
 |--------|------|
 | `focus` | `FocusEvent`, `FocusLog` (bounded, collapses repeat activations, most recent last; `recent(n)` returns most recent first) |
 | `memory` | `Memory` trait (`&self`, `Send + Sync`), `MemoryKind` (focus, command, preference, fact) and its `whip:<kind>` tags, `MemoryEntry`, `CommandOutcome`, `RecallQuery`, `MemoryError`, `InMemory`, `focus_text`/`parse_focus_text`, `restore_focus`, `Directive` (`/prefer`, `/remember`) |
-| `paths` | `memory_dir(platform, env)` (pure, tested for every OS), `default_memory_dir()` |
+| `paths` | `data_dir`, `memory_dir`, `models_dir` (pure, tested for every OS), `default_memory_dir()`, `default_models_dir()` |
 | `prompt` | `Platform`, `render()`: the v1 envelope (focus history, memories, request). Escapes `& < >`; focus and memory entries kept to one line; memory text capped at 280 chars |
 | `provider` | `ModelProvider` trait, `Message`/`Role`/`ModelRequest`/`ModelResponse`, `ProviderError`, `EchoProvider` |
 | `harness` | `Harness`: directives, recall, envelope, provider call, command + outcome recorded. Routing, compaction, permission gating and recovery grow here |
@@ -132,9 +138,12 @@ invariants together.
 - **A platform backend:** new `crates/whip-<os>` crate for the OS glue (gate
   the whole crate with `#![cfg(target_os = ...)]` like `whip-macos`), wire it
   in `crates/whip/src/platform/<os>.rs`, keep the helper contract.
-- **A model provider:** implement `ModelProvider` in `whip-core` (or a
-  `whip-provider-<name>` crate if it pulls heavy deps). Routing between
-  providers is harness policy, not provider code.
+- **A model provider:** if cloudllm has a client, map a `--provider` name to
+  it in `whip_llm::cloud`. If it doesn't, write a cloudllm `ClientWrapper`
+  (in whip-llm, generic enough to upstream to cloudllm), never a new
+  `ModelProvider`. Routing between providers is harness policy.
+- **An action:** a cloudllm tool in `whip_llm::actions` (a `CustomToolProtocol`
+  tool or an existing cloudllm protocol), gated by the `PolicyEngine`.
 - **Anything parsing outside input** (IPC messages, config files, text read
   back from memory): put it in `whip-core`, give it typed errors, tests in
   `tests/` and a fuzz target (`memory_text` covers focus text and directives).
@@ -148,6 +157,8 @@ invariants together.
 ## Version history
 
 - **2026-11-26**: Initial architecture skill for the Rust scaffold.
+- **2026-11-27**: Models: whip-models and whip-llm on cloudllm, local
+  runtime in-process, `models/` next to `memory/`.
 - **2026-11-27**: Memory on MentisDB: `whip-core::memory` and `paths`,
   the `whip-memory` crate, one chain per user for every kind, envelope v1
   with `<memories>`, the cross-target lint without MentisDB.

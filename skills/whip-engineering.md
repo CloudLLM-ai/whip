@@ -2,7 +2,7 @@
 name: whip-engineering
 description: >
   How Whip is built, tested and gated: make targets, lints, tests-in-tests/,
-  rustdoc-as-manual, coverage ≥ 90% on whip-core and whip-memory, fuzzing, the pre-push hook,
+  rustdoc-as-manual, coverage ≥ 90% on the library crates, fuzzing, the pre-push hook,
   CI workflows, changelog and commit conventions. Load before writing code,
   tests or commits.
 triggers:
@@ -37,7 +37,7 @@ make install-hooks                                               # pre-push runs
 | Cross-OS lint | `make clippy-cross` and `make check-all` | macOS/Windows code is checked from Linux without whip-memory (`CROSS_FLAGS`: MentisDB's TLS deps compile C for the target); CI `lint` job runs it |
 | Tests | `make test` | unit + integration (`tests/`) + doctests |
 | Docs | `make doc` | `RUSTDOCFLAGS=-D warnings`: missing docs or broken links fail |
-| Coverage | `make coverage` | whip-core and whip-memory; floors 90% functions / regions / lines; table in `target/coverage/summary.md` |
+| Coverage | `make coverage` | whip-core, whip-memory, whip-models, whip-llm (without `llama`); floors 90% functions / regions / lines; table in `target/coverage/summary.md` |
 | Fuzz regression | `make fuzz-build fuzz-replay` | nightly; replays `fuzz/corpus/*` |
 
 The `.githooks/pre-push` hook runs `make clippy` and blocks the push if it

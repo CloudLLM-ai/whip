@@ -31,6 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - name: Linux build deps (ALSA for cloudllm's MentisDB 0.10 audio crate)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
@@ -44,10 +49,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [prompt_envelope, focus_log, options_parse, memory_text]
+        target: [prompt_envelope, focus_log, options_parse, memory_text, hub_tree, model_ref, model_output]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - name: Linux build deps (ALSA for cloudllm's MentisDB 0.10 audio crate)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz

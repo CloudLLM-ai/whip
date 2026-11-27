@@ -1,4 +1,27 @@
 UNRELEASED
+  - feat(llm): Whip runs a model with nothing else installed. The new whip-llm crate puts
+    llama.cpp in the binary (llama-cpp-2; Metal on Apple Silicon, CPU on Windows/Linux, opt-in
+    `cuda` and `vulkan` features) behind `LocalClient`, a cloudllm `ClientWrapper`, so the local
+    model is one more cloudllm client. Each request is a cloudllm `BasicPlanner` turn over an
+    `LLMSession`; Whip's actions (`open_app`, `open_url`, cloudllm's `bash`) are cloudllm tools
+    behind a dry-run `PolicyEngine`, so tool calls come back as proposed actions and nothing runs.
+    Local sampling is grammar-constrained (GBNF) so tool calls are valid JSON naming real tools.
+  - feat(models): whip-models downloads GGUF models from Hugging Face anonymously (no token read or
+    sent): pinned catalog (default Qwen3.6-35B-A3B Q4_K_M from ggml-org), any public
+    `hf:OWNER/REPO/FILE.gguf[@REV]`, split files, resume via HTTP ranges, size and sha256
+    verification against the catalog or the Hub's LFS metadata, `HF_ENDPOINT` mirrors. Models live
+    in `models/` next to `memory/` in the per-user data dir.
+  - feat(cli): `--provider local|openai|claude|gemini|grok|openrouter|echo` (cloud keys from the
+    environment, clients from cloudllm), `--model`, `--models-dir`, `--yes`, and
+    `whip models list|pull|rm`. The first run asks before downloading the default model. Every
+    reply logs tok/s; below 50 tok/s Whip warns.
+  - test(fuzz): `hub_tree` (Hub listings, split files), `model_ref` (`--model` names never escape
+    the cache) and `model_output` (reasoning split and UTF-8 reassembly independent of how output
+    is chunked; tool-call parsing). First runs found two bugs, now regression tests: blank lines
+    after `</think>` survived when streamed separately, and the fuzz invariant on `.GGUF` case.
+  - ci: default features in clippy/doc/test (cuda/vulkan need GPU SDKs); ALSA headers on Linux
+    runners (cloudllm's MentisDB 0.10 audio dependency); cross lint skips the C/C++-heavy crates;
+    coverage gates whip-models and whip-llm too; `make run` builds release; `make smoke`.
   - feat(memory): Whip remembers, on MentisDB. The new whip-memory crate keeps one local,
     per-user MentisDB chain (key `whip`, in the OS data dir) holding app switches, every command
     with its outcome, and preferences and facts; kinds are told apart by thought type and

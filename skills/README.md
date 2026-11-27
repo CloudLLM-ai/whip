@@ -27,8 +27,13 @@ load the full skill before you start.
   platform follows, memory on one MentisDB chain, the prompt envelope, and
   where new code goes. Triggers: "architecture", "where does this go",
   "add a platform", "new crate", "prompt envelope", "memory", "mentisdb".
+- **`whip-models.md`**: models through cloudllm: the local runtime
+  (`LocalClient`, llama.cpp), the catalog and anonymous Hugging Face
+  downloads, cloud providers, the planner turn, action tools, tok/s, and
+  what to upstream to cloudllm. Triggers: "model", "local model", "llama",
+  "hugging face", "download", "provider", "cloudllm", "tok/s", "tool call".
 - **`whip-engineering.md`**: the gates (`make clippy`, tests in `tests/`,
-  rustdoc-as-manual, coverage ≥ 90% on whip-core and whip-memory, fuzzing),
+  rustdoc-as-manual, coverage ≥ 90% on the library crates, fuzzing),
   the pre-push hook,
   changelog and commit conventions. Triggers: "implement", "fix bug",
   "write tests", "coverage", "clippy", "commit", "review".

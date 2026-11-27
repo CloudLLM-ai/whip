@@ -24,10 +24,21 @@ you tell it (`/prefer open links in Firefox`, `/remember my notes are in
 memories relevant to each request are recalled into the prompt, so you never
 have to repeat yourself. Nothing leaves your machine; `--no-memory` turns it off.
 
-> **Status: early scaffold.** On macOS, Whip tracks focus and opens a prompt on
-> Option+Space, then prints the prompt it *would* send. No model is called and
-> nothing is executed yet. Windows and Linux run in `--stdin` mode only, with
-> focus history limited to what memory restored.
+Whip **runs its model on your machine, with nothing to install**. The
+`whip` binary contains the runtime (llama.cpp, in-process: Metal on Apple
+Silicon, CPU on Windows and Linux). The first run offers to download the
+default model, [Qwen3.6-35B-A3B](https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF)
+(Q4_K_M, 19 GiB), from Hugging Face. No account or token is needed; the
+download resumes if interrupted and is checked against its sha256. Cloud models
+(OpenAI, Claude, Gemini, Grok, OpenRouter) are one flag away. All of it goes
+through [cloudllm](https://github.com/CloudLLM-ai/cloudllm), so the local
+model is just another cloudllm client.
+
+> **Status: early.** On macOS, Whip tracks focus and opens a prompt on
+> Option+Space, and a model answers. When the model wants to act, Whip prints
+> the **proposed action** (tool and JSON parameters) and runs nothing yet.
+> Windows and Linux run in `--stdin` mode only, with focus history limited to
+> what memory restored.
 
 ## How it fits together
 
@@ -49,11 +60,11 @@ flowchart LR
 
     MEM[("whip-memory<br/>one MentisDB chain per user")]
 
-    subgraph Providers["ModelProvider (pluggable)"]
-        M1["Claude-CLI style"]
-        M2["Grok"]
-        M3["Local models"]
+    subgraph Providers["whip-llm on cloudllm"]
+        M3["LocalClient<br/>llama.cpp in-process<br/>(default)"]
+        M1["cloudllm clients<br/>OpenAI · Claude · Gemini<br/>Grok · OpenRouter"]
     end
+    HF[("Hugging Face<br/>anonymous GGUF downloads")] --> M3
 
     F --> L
     F -- "app switches" --> MEM
@@ -70,6 +81,8 @@ flowchart LR
 ```text
 crates/whip-core/    Platform-neutral library: focus log, memory trait, prompt envelope, provider trait, harness, CLI options
 crates/whip-memory/  Long-term memory on MentisDB: one local chain per user for focus, commands and preferences
+crates/whip-models/  Model catalog and anonymous, resumable, sha256-verified Hugging Face downloads
+crates/whip-llm/     Models through cloudllm: LocalClient (llama.cpp), cloud clients, planner turn, action tools
 crates/whip-macos/   macOS layer: NSWorkspace focus tracking, Option+Space hotkey, prompt panel (objc2)
 crates/whip/         The `whip` binary; src/platform/{macos,windows,linux}.rs selected with cfg
 fuzz/                cargo-fuzz targets (nightly, separate workspace)
@@ -82,10 +95,46 @@ packaging/, scripts/ Installer assets and scripts (.dmg/.pkg, .msi, .deb/.rpm/.A
 
 ```sh
 make help                          # list every target
-cargo run -p whip                  # macOS: press Option+Space anywhere
-cargo run -p whip -- --stdin -v    # any OS: type prompts in the terminal
-cargo run -p whip -- --stdin --no-memory   # same, remembering nothing after exit
+make run                           # release build, stdin mode; offers to download the default model
+cargo run --release -p whip        # macOS: press Option+Space anywhere
+cargo run --release -p whip -- --stdin --no-memory   # remember nothing after exit
+make smoke                         # 537 MiB model, two prompts: checks the whole local path
 ```
+
+Building needs CMake and a C/C++ compiler with libclang (Xcode command line
+tools on macOS; Visual Studio Build Tools + LLVM on Windows; `build-essential
+cmake clang libasound2-dev` on Debian/Ubuntu). Always run release builds:
+a debug build decodes many times slower.
+
+### Models
+
+```sh
+whip models list                   # catalog, what is downloaded, the default
+whip models pull                   # download the default (asks nothing, resumes)
+whip models pull qwen3.5-0.8b      # a catalog id
+whip models pull hf:ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf   # any public GGUF
+whip models rm qwen3.5-0.8b
+whip --stdin --model qwen3.8-27b   # use another model (asks before downloading; --yes skips)
+whip --stdin --provider claude     # cloud: ANTHROPIC_API_KEY; also openai, gemini, grok, openrouter
+whip --stdin --provider echo       # no model: print the prompt envelope
+```
+
+| Catalog id | Size | Notes |
+| --- | --- | --- |
+| `qwen3.6-35b-a3b` (default) | 19.1 GiB | MoE, 3B active: ~73–81 tok/s on an M4 Max (llama.cpp Metal) |
+| `qwen3.8-27b` | 18.1 GiB | Dense; stronger, but ~10–17 tok/s on an M4 Max |
+| `qwen3.8-flash-next` | 95.0 GiB | 125B-A6B MoE; ~30 tok/s on an M4 Max, needs 128 GB |
+| `qwen3.5-0.8b` | 537 MiB | Tiny: smoke tests, low-memory machines |
+
+Models live next to memory, in `models/` under the same data directory;
+`--models-dir PATH` moves them. `HF_ENDPOINT` points downloads at a mirror.
+No Hugging Face token is ever read or sent, so only public repos work.
+
+Every reply logs its speed on stderr, e.g.
+`[local] qwen3.6-35b-a3b: 64 tokens at 78.4 tok/s (prompt 912 tokens at 1450 tok/s)`,
+and Whip warns when decoding drops below 50 tok/s. On x86 Linux/Windows CPUs,
+`RUSTFLAGS="-C target-cpu=native"` lets llama.cpp use AVX2/AVX-512 (about 1.6×
+faster on CPU); GPU builds: `--features cuda` or `--features vulkan`.
 
 Memory lives in `~/Library/Application Support/Whip/memory` (macOS),
 `%LOCALAPPDATA%\Whip\memory` (Windows) or `~/.local/share/whip/memory`
