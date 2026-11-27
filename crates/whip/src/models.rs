@@ -1,7 +1,7 @@
 //! `whip models list|pull|rm`, and making sure the local model is on disk
 //! before the first request.
 
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use whip_core::options::{ModelsAction, ModelsCommand};
@@ -131,6 +131,7 @@ pub fn pull(spec: &ModelSpec, store: &ModelStore) -> Result<(), String> {
 
 /// Makes sure `spec` is downloaded, asking first when a terminal is
 /// attached (or downloading straight away with `--yes`).
+#[cfg(feature = "local")]
 pub fn ensure(spec: &ModelSpec, store: &ModelStore, assume_yes: bool) -> Result<(), String> {
     if store.is_installed(spec) {
         return Ok(());
@@ -142,6 +143,8 @@ pub fn ensure(spec: &ModelSpec, store: &ModelStore, assume_yes: bool) -> Result<
         spec.repo
     );
     if !assume_yes {
+        use std::io::BufRead;
+
         let stdin = io::stdin();
         if !stdin.is_terminal() {
             return Err(format!(
