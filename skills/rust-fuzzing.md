@@ -32,6 +32,12 @@ prefix, the state machine that loses a message after
 exposes an API that outside callers drive in arbitrary order, gets fuzz
 targets. Every finding becomes an ordinary regression test.
 
+## whip review checklist
+
+Use focus_log, memory_text, options_parse and prompt_envelope with synthetic inputs. Include split Unicode, truncated log lines and embedded delimiters. Assert untrusted window text remains data and never creates an extra action. Replay failures with a fake executor.
+
+Record the smallest failing fixture, the command run, the observed result and any platform or feature left untested.
+
 ## Non-negotiables
 
 1. **Fuzz every trust boundary.** A function that takes bytes, strings, or

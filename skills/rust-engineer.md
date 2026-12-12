@@ -19,6 +19,12 @@ triggers:
 
 # Rust Engineer Skill (Whip)
 
+## whip review checklist
+
+Trace a hotkey request through focus capture, prompt construction, cancellation and result delivery. Switch applications mid-request and verify stale output cannot target the new window. Use a recording executor in tests and keep raw focus logs out of diagnostics.
+
+Record the smallest failing fixture, the command run, the observed result and any platform or feature left untested.
+
 ## Companion skills
 
 | Skill | When |
